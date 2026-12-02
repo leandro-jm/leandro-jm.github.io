@@ -273,7 +273,19 @@ body{background-image:radial-gradient(var(--dot) 1px,transparent 1.3px);backgrou
 .pc:active{transform:scale(.985)}
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 @media (max-width:560px){.msg .ring.mav{width:28px;height:28px}.msg.latest::before{inset:-32px -24px}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes dim{50%{opacity:.3}}
+/* reduced motion: no movement, but the agent still visibly works (fades, pulses, streaming, counting) */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:.01ms!important}
+  .ring.think::before{animation:none;background:var(--accent)}
+  .ui,.ui.grow .stat,.ui.grow .pc,.ui.grow .ph,.ui.grow .tl li,.ui.grow .links a{animation:fadein .35s ease both}
+  .ui.grow .fl{animation:fadein .5s ease both}
+  .dots i,.call.run .d{animation:dim 1s ease-in-out infinite}
+  .call.shake{animation:none}
+  .shield{animation:fadein .2s ease both}
+  .msg.latest::before{animation:none}
+}
 </style>
 
 </head>
@@ -579,7 +591,7 @@ var SHIELD = '<svg class="shield" viewBox="0 0 24 24" fill="none" stroke="curren
 var SKEL = '<div class="ui skel" aria-hidden="true"><div class="ui-h"><span class="sk" style="width:38%"></span></div><div class="ui-b"><span class="sk"></span><span class="sk" style="width:82%"></span><span class="sk" style="width:64%"></span></div></div>';
 var avring = document.getElementById('avring'), agentT = null;
 function agentState(s){ if (!avring) return; clearTimeout(agentT); avring.className = 'ring avring ' + s; if (s === 'ok' || s === 'deny') agentT = setTimeout(function(){ avring.className = 'ring avring idle'; }, 1400); }
-function wait(ms){ return new Promise(function(r){ setTimeout(r, reduce ? 0 : ms); }); }
+function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
 function scrollEnd(){ window.scrollTo({top: document.documentElement.scrollHeight, behavior: reduce ? 'auto' : 'smooth'}); }
 function markLatest(m){ var prev = thread.querySelector('.msg.latest'); if (prev) prev.classList.remove('latest'); m.classList.add('latest'); }
 function fly(from, to, deny){
@@ -596,12 +608,10 @@ function fly(from, to, deny){
   return an.finished.then(function(){ d.remove(); }, function(){ d.remove(); });
 }
 function streamText(p, text){
-  if (reduce){ p.textContent = text; return Promise.resolve(); }
   var words = text.split(' '), i = 0;
   return new Promise(function(res){ (function tick(){ i = Math.min(words.length, i + 2); p.textContent = words.slice(0, i).join(' '); if (i < words.length) setTimeout(tick, 28); else res(); })(); });
 }
 function countUp(scope){
-  if (reduce) return;
   scope.querySelectorAll('.stat b, .br .v').forEach(function(el){
     var t = el.textContent, m = t.match(/\d+(?:[.,]\d+)?/); if (!m) return;
     var sep = m[0].indexOf(',') !== -1 ? ',' : '.', dec = (m[0].split(/[.,]/)[1] || '').length, end = parseFloat(m[0].replace(',', '.'));
@@ -721,13 +731,9 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintTheme
 var initial = 'pt';
 try{ var st = localStorage.getItem('ljm-agent-lang'); if (st === 'en' || st === 'pt') initial = st; else if (!/^pt/i.test(navigator.language || 'pt')) initial = 'en'; }catch(err){}
 S.lang = initial; root.setAttribute('data-lang', initial);
-var seed = {q: L(SUGS[0]), r:{i:'profile'}};
-seed.calls = expand(H.profile().calls, seed.q);
-seed.calls.forEach(function(c){ c.ms = c.tool === 'search_tools' ? 44 : 12; });
-S.history.push(seed);
-var d0 = new Date();
-seed.calls.slice().forEach(function(c){ addLog({tool:c.tool, args:c.args, ms:c.ms, dec:'allow', time: pad(d0.getHours()) + ':' + pad(d0.getMinutes()) + ':' + pad(d0.getSeconds())}); });
 setLang(initial);
+/* the first answer plays out on load, so visitors see the agent at work right away */
+setTimeout(function(){ ask(L(SUGS[0])); }, 650);
 })();
 </script>
 
